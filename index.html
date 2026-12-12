@@ -1,0 +1,741 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Etichette</title>
+<meta name="claude:search" content="App per stampare etichette su una Brother QL-820NWB da smartphone o tablet via Bluetooth. Due tipi di etichetta: vivande (ingrediente, data di produzione, scadenza, nota) e clienti (solo nome o cognome). Ricorda le etichette più stampate come pulsanti rapidi, mostra l'anteprima e tiene uno storico. Interfaccia mobile a fascia rossa con grandi pulsanti.">
+<meta name="theme-color" content="#d4271d">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{color-scheme:light dark;
+  --bg:light-dark(#f3f1ee,#121212);--card:light-dark(#fff,#1c1c1c);--ink:light-dark(#141414,#f2f2f2);
+  --mute:light-dark(#66625d,#a8a39d);--line:light-dark(#dedad4,#333);--soft:light-dark(#ebe7e1,#262626);
+  --acc:#d4271d;--acc2:light-dark(#a81c14,#ff6a5c);--ok:light-dark(#18804a,#3fcf82);--warn:light-dark(#fff3d6,#3a2f12)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip;padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:3px solid var(--acc2);outline-offset:2px}
+[hidden]{display:none!important}
+
+.top{position:sticky;top:0;z-index:5;background:var(--acc);color:#fff;padding:calc(10px + env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) 0 max(14px,env(safe-area-inset-left))}
+.hd{display:flex;align-items:center;gap:10px;max-width:1100px;margin:auto}
+.hd h1{font-size:24px;line-height:1.05;margin:0;flex:1;letter-spacing:-.01em}
+.pill{display:flex;align-items:center;gap:8px;min-height:40px;padding:6px 14px;border-radius:99px;border:0;background:rgba(0,0,0,.22);color:#fff;font-size:15px;font-weight:600;max-width:58vw}
+.pill span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pill i{width:10px;height:10px;border-radius:50%;background:#ffffff80;flex:none}
+.pill[data-s=on] i{background:#53e08f}.pill[data-s=err] i{background:#ffd34d}
+.pill[data-s=busy] i{background:#fff;animation:bl .8s infinite alternate}
+@keyframes bl{to{opacity:.2}}
+.ico{width:44px;height:44px;border-radius:50%;border:0;background:transparent;color:#fff;display:grid;place-items:center;flex:none}
+.ico svg{width:26px;height:26px}
+.tabs{display:flex;gap:4px;max-width:1100px;margin:10px auto 0}
+.tabs button{flex:1;min-height:46px;border:0;border-radius:12px 12px 0 0;background:transparent;color:#ffffffd0;font-weight:700;font-size:17px}
+.tabs button[aria-selected=true]{background:var(--bg);color:var(--ink)}
+
+.warn{max-width:1100px;margin:12px auto 0;padding:12px 16px;background:var(--warn);border-radius:12px;font-size:15px}
+.warn b{display:block}
+main{max-width:1100px;margin:auto;padding:14px max(14px,env(safe-area-inset-left))}
+#edit{display:grid;gap:16px}
+@media(min-width:820px){#edit{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);align-items:start}.pv{order:2;position:sticky;top:130px}}
+
+.pv{background:var(--soft);border-radius:18px;padding:16px;display:grid;justify-items:center;gap:8px}
+.pv canvas{width:min(100%,420px);height:auto;background:#fff;border-radius:6px;box-shadow:0 1px 2px #0003,0 6px 18px #0002}
+.pv small{color:var(--mute);font-size:13px}
+
+.form{display:grid;gap:14px}
+label{display:grid;gap:6px;font-weight:600;font-size:15px}
+label small{font-weight:400;color:var(--mute)}
+input[type=text],input[type=date],input:not([type]),select{width:100%;min-height:50px;padding:10px 14px;border:1.5px solid var(--line);border-radius:12px;background:var(--card);font-size:17px}
+input:focus{border-color:var(--acc2);outline:none}
+.big input{font-size:22px;font-weight:700;min-height:60px;padding-right:52px}
+.namew{position:relative}
+.clr{position:absolute;right:6px;bottom:8px;width:44px;height:44px;border:0;border-radius:50%;background:transparent;color:var(--mute);font-size:24px}
+
+.sec{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-top:4px}
+.sec h2{font-size:15px;margin:0;color:var(--mute);font-weight:700}
+.link{border:0;background:none;color:var(--acc2);font-weight:700;min-height:40px;padding:0 4px}
+.chips{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}
+.chip{position:relative;min-height:58px;padding:8px 12px;border:1.5px solid var(--line);border-radius:14px;background:var(--card);text-align:left;font-weight:700;font-size:17px;line-height:1.15;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.chip em{font-style:normal;font-weight:600;font-size:12px;color:var(--mute);background:var(--soft);border-radius:99px;padding:2px 8px;flex:none}
+.chip[aria-pressed=true]{border-color:var(--acc);box-shadow:inset 0 0 0 1.5px var(--acc);background:light-dark(#fff3f2,#2b1715)}
+.chip .x{display:none;position:absolute;top:-8px;right:-8px;width:30px;height:30px;border-radius:50%;background:var(--ink);color:var(--bg);font-size:18px;line-height:30px;text-align:center}
+.editing .chip .x{display:block}.editing .chip{border-style:dashed}
+.more{grid-column:1/-1;min-height:44px;border:0;background:none;color:var(--acc2);font-weight:700}
+.note{margin:0;color:var(--mute);font-size:14px}
+.empty{grid-column:1/-1;padding:14px;border:1.5px dashed var(--line);border-radius:14px;color:var(--mute);font-size:15px;margin:0}
+
+.card{background:var(--card);border:1.5px solid var(--line);border-radius:16px;padding:14px;display:grid;gap:14px}
+.row{display:flex;gap:10px;align-items:end;flex-wrap:wrap}
+.row>label{flex:1 1 180px}
+.quick{display:flex;gap:6px}
+.quick button,.chipbtn{min-height:50px;padding:0 14px;border:1.5px solid var(--line);border-radius:12px;background:var(--soft);font-weight:700}
+.lab{font-weight:600;font-size:15px;display:block;margin-bottom:6px}
+.step{display:flex;align-items:center;border:1.5px solid var(--line);border-radius:12px;background:var(--card);overflow:hidden}
+.step button{width:52px;min-height:50px;border:0;background:var(--soft);font-size:24px;font-weight:700}
+.step output{flex:1;text-align:center;font-weight:700;padding:0 8px;white-space:nowrap}
+.chk{display:flex;align-items:center;gap:12px;min-height:44px;font-weight:600}
+.chk input{width:24px;height:24px;accent-color:var(--acc)}
+
+.bar{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--card);border-top:1.5px solid var(--line);padding:10px max(14px,env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
+.bar>div{max-width:1100px;margin:auto;display:flex;gap:10px}
+.copies{flex:none;width:150px}
+.copies output{font-size:20px}
+.go{flex:1;min-height:58px;border:0;border-radius:14px;background:var(--acc);color:#fff;font-size:20px;font-weight:800;letter-spacing:.01em}
+.go:disabled{opacity:.6}
+.go:active{transform:translateY(1px)}
+
+#log ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+#log li{background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:10px 12px;display:flex;gap:12px;align-items:center}
+#log li div{flex:1}
+#log li b{display:block;font-size:17px}
+#log li span{color:var(--mute);font-size:14px}
+#log li button{min-height:44px;padding:0 14px;border-radius:12px;border:1.5px solid var(--line);background:var(--soft);font-weight:700}
+.day{font-size:14px;color:var(--mute);font-weight:700;margin:14px 0 2px}
+
+dialog{border:0;border-radius:20px;padding:0;width:min(560px,calc(100vw - 24px));max-height:calc(100dvh - 40px);background:var(--bg);color:var(--ink);box-shadow:0 20px 60px #0006}
+dialog::backdrop{background:#0008}
+.dh{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;background:var(--card);border-bottom:1.5px solid var(--line);position:sticky;top:0}
+.dh h2{margin:0;font-size:20px}
+.dh button{min-height:44px;padding:0 16px;border-radius:12px;border:0;background:var(--acc);color:#fff;font-weight:700}
+.db{padding:16px;display:grid;gap:16px}
+.db h3{margin:6px 0 0;font-size:15px;color:var(--mute)}
+.db p{margin:0}
+.db ol{margin:0;padding-left:22px;display:grid;gap:6px}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+.btns button,.btns label.chipbtn{display:inline-flex;align-items:center}
+.danger{color:var(--acc2)}
+#msg .db p{font-size:17px}
+
+#toast{position:fixed;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));transform:translate(-50%,20px);opacity:0;transition:.25s;background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;font-weight:600;z-index:9;max-width:calc(100vw - 32px);pointer-events:none}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="hd">
+    <h1>Etichette</h1>
+    <button id="pill" class="pill" data-s="off"><i></i><span>Stampante</span></button>
+    <button id="gear" class="ico" aria-label="Impostazioni"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+  </div>
+  <nav class="tabs" role="tablist">
+    <button role="tab" data-tab="viv" aria-selected="true">Vivande</button>
+    <button role="tab" data-tab="cli" aria-selected="false">Clienti</button>
+    <button role="tab" data-tab="log" aria-selected="false">Storico</button>
+  </nav>
+</header>
+
+<div id="warn" class="warn" hidden></div>
+
+<main>
+  <section id="edit">
+    <div class="pv"><canvas id="pv" width="696" height="449" aria-label="Anteprima etichetta"></canvas><small id="pvinfo">62 × 38 mm</small></div>
+    <div class="form">
+      <label class="big namew"><span id="nameLab">Ingrediente o preparazione</span>
+        <input id="name" type="text" autocomplete="off" autocapitalize="words" enterkeyhint="done" placeholder="es. Scarola">
+        <button id="clr" class="clr" type="button" aria-label="Cancella" hidden>×</button>
+      </label>
+      <div>
+        <div class="sec"><h2 id="chipsTitle">Più stampate</h2><button id="editBtn" class="link" type="button">Modifica</button></div>
+        <div id="chips" class="chips"></div>
+        <p id="chipsNote" class="note" hidden></p>
+      </div>
+      <div class="card viv">
+        <div class="row">
+          <label>Prodotto il<input id="vDate" type="date"></label>
+          <div class="quick"><button type="button" data-d="0">Oggi</button><button type="button" data-d="-1">Ieri</button></div>
+        </div>
+        <div><span class="lab">Scadenza</span>
+          <div class="step"><button id="expM" type="button" aria-label="Meno giorni">−</button><output id="expO">nessuna</output><button id="expP" type="button" aria-label="Più giorni">+</button></div>
+        </div>
+        <label><span>Nota <small>facoltativa</small></span><input id="vNote" type="text" placeholder="es. sottovuoto, abbattuto" list="noteList" autocomplete="off"></label>
+        <datalist id="noteList"></datalist>
+      </div>
+    </div>
+  </section>
+  <section id="log" hidden></section>
+</main>
+
+<footer class="bar"><div>
+  <div class="step copies"><button id="cpM" type="button" aria-label="Meno copie">−</button><output id="cpO">1</output><button id="cpP" type="button" aria-label="Più copie">+</button></div>
+  <button id="print" class="go" type="button">Stampa</button>
+</div></footer>
+
+<dialog id="dlg">
+  <div class="dh"><h2>Impostazioni</h2><button id="dlgX" type="button">Fatto</button></div>
+  <div class="db">
+    <h3>Stampante</h3>
+    <p id="prnInfo"></p>
+    <div class="btns"><button id="pick" class="chipbtn" type="button">Scegli stampante</button><button id="test" class="chipbtn" type="button">Verifica</button></div>
+    <details><summary>Come collegare la QL-820NWB via Bluetooth</summary>
+      <ol>
+        <li>Sulla stampante: <b>Menu → Impostazioni Bluetooth → Bluetooth (On)</b>.</li>
+        <li>Sul telefono: <b>Impostazioni → Bluetooth</b>, associa <b>QL-820NWB…</b> (se chiede un PIN prova 0000).</li>
+        <li>Apri questa app in <b>Chrome</b> su Android, tocca <b>Collega stampante</b> e scegli la QL-820NWB.</li>
+        <li>La prossima volta si ricollega da sola quando stampi.</li>
+      </ol>
+    </details>
+    <h3>Etichette</h3>
+    <label>Lunghezza etichette vivande<select id="lenViv"></select></label>
+    <label>Lunghezza etichette clienti<select id="lenCli"></select></label>
+    <label class="chk"><input id="sUpper" type="checkbox"> Nomi in MAIUSCOLO</label>
+    <label class="chk"><input id="sWday" type="checkbox"> Giorno della settimana sulle date</label>
+    <label class="chk"><input id="sCut" type="checkbox"> Taglia ogni etichetta (se no, taglia solo alla fine)</label>
+    <label class="chk"><input id="sOne" type="checkbox"> Stampa subito toccando un pulsante rapido</label>
+    <h3>Memoria</h3>
+    <p id="memInfo"></p>
+    <div class="btns">
+      <button id="exp" class="chipbtn" type="button">Esporta backup</button>
+      <label class="chipbtn">Importa backup<input id="imp" type="file" accept="application/json,.json" hidden></label>
+      <button id="wipe" class="chipbtn danger" type="button">Cancella memoria</button>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="msg">
+  <div class="dh"><h2 id="msgT">Avviso</h2><button id="msgX" type="button">OK</button></div>
+  <div class="db" id="msgB"></div>
+</dialog>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+{
+const $ = s => document.querySelector(s);
+const SPP = '00001101-0000-1000-8000-00805f9b34fb';
+const DOTS = 696, MM = 300 / 25.4, HEAD_BYTES = 90;
+const hasSerial = 'serial' in navigator;
+const inFrame = (() => { try { return window.top !== window.self } catch { return true } })();
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* ---------- date ---------- */
+const p2 = n => String(n).padStart(2, '0');
+const ymd = d => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
+const today = () => ymd(new Date());
+const pd = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d) };
+const addD = (s, n) => { const d = pd(s); d.setDate(d.getDate() + n); return ymd(d) };
+const fmt = (s, short) => { const d = pd(s); return `${p2(d.getDate())}/${p2(d.getMonth() + 1)}/${short ? String(d.getFullYear()).slice(2) : d.getFullYear()}` };
+const wd = s => pd(s).toLocaleDateString('it-IT', { weekday: 'short' }).replace('.', '');
+
+/* ---------- memoria ---------- */
+const KEY = 'etichette.v1';
+const DEF = { lenViv: 38, lenCli: 29, oneTap: false, cut: true, upper: true, wday: true };
+const norm = s => s.trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ');
+let canStore = true;
+function load() {
+  try { const j = JSON.parse(localStorage.getItem(KEY)); if (j && j.items) return j } catch (e) { canStore = false }
+  return null;
+}
+function seed() {
+  const ex = ['Scarola', 'Brodo vegetale', 'Ragù', 'Besciamella', 'Fondo bruno', 'Maionese'];
+  return { v: 1, items: { viv: ex.map(n => ({ k: norm(n), name: n, note: '', exp: 0, n: 0, t: 0, ex: true })), cli: [] }, log: [], set: { ...DEF } };
+}
+let db = load() || seed();
+db.set = { ...DEF, ...db.set };
+db.items.viv ||= []; db.items.cli ||= []; db.log ||= [];
+function save() {
+  if (!canStore) return;
+  try { localStorage.setItem(KEY, JSON.stringify(db)) } catch (e) { canStore = false; toast('Memoria del browser non disponibile') }
+}
+
+/* ---------- stato ---------- */
+const S = {
+  tab: 'viv', copies: 1, edit: false, all: false, busy: false,
+  viv: { name: '', date: today(), auto: true, exp: 0, note: '' },
+  cli: { name: '' }
+};
+const EXP = [0, 1, 2, 3, 4, 5, 6, 7, 10, 14, 21, 30];
+
+/* ---------- disegno etichetta ---------- */
+const FAM = '"Roboto Condensed","Arial Narrow","Helvetica Neue",Roboto,Arial,sans-serif';
+const font = (w, s) => `${w} ${s}px ${FAM}`;
+function balance(ctx, words) {
+  let best = [words.join(' ')], bw = Infinity;
+  for (let i = 1; i < words.length; i++) {
+    const a = words.slice(0, i).join(' '), b = words.slice(i).join(' ');
+    const m = Math.max(ctx.measureText(a).width, ctx.measureText(b).width);
+    if (m < bw) { bw = m; best = [a, b] }
+  }
+  return best;
+}
+function fitText(ctx, text, x, y, w, h, o = {}) {
+  const { weight = 800, lines: maxL = 1, squeeze = .8, max = 999, align = 'left', color = '#000' } = o;
+  const words = String(text).split(/\s+/).filter(Boolean);
+  if (!words.length || w < 4 || h < 4) return;
+  ctx.font = font(weight, 100);
+  let best = null;
+  for (let n = 1; n <= Math.min(maxL, words.length); n++) {
+    const ls = n === 1 ? [words.join(' ')] : balance(ctx, words);
+    let asc = 0, dsc = 0, wid = 0;
+    for (const l of ls) { const m = ctx.measureText(l); asc = Math.max(asc, m.actualBoundingBoxAscent); dsc = Math.max(dsc, m.actualBoundingBoxDescent); wid = Math.max(wid, m.width) }
+    const g = 22;
+    const size = Math.min(max, h * 100 / (n * (asc + dsc) + (n - 1) * g), w * 100 / (wid * squeeze));
+    if (!best || size > best.size * 1.12) best = { ls, size, asc, dsc, g, wid };
+  }
+  const { ls, size, asc, dsc, g, wid } = best, k = size / 100;
+  const sc = Math.min(1, w / (wid * k));
+  const lh = (asc + dsc) * k, gap = g * k;
+  let yy = y + (h - (ls.length * lh + (ls.length - 1) * gap)) / 2 + asc * k;
+  ctx.font = font(weight, size); ctx.fillStyle = color; ctx.textBaseline = 'alphabetic';
+  for (const l of ls) {
+    const lw = ctx.measureText(l).width * sc;
+    const xx = align === 'center' ? x + (w - lw) / 2 : align === 'right' ? x + w - lw : x;
+    ctx.save(); ctx.translate(xx, yy); ctx.scale(sc, 1); ctx.fillText(l, 0, 0); ctx.restore();
+    yy += lh + gap;
+  }
+}
+const up = s => db.set.upper ? s.toLocaleUpperCase('it-IT') : s;
+function rrect(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); ctx.fill() }
+
+function drawViv(ctx, W, H, d) {
+  const P = 22, iw = W - 2 * P, ih = H - 2 * P, g = 12, rule = 6;
+  const dateH = Math.round(Math.max(112, Math.min(200, ih * .4)));
+  const noteH = d.note ? Math.round(Math.max(36, Math.min(60, ih * .13))) : 0;
+  const nameH = ih - dateH - 2 * g - rule - (noteH ? noteH + g : 0);
+  fitText(ctx, up(d.name.trim() || 'Ingrediente'), P, P, iw, nameH, { lines: 2 });
+  let y = P + nameH + g;
+  if (noteH) { fitText(ctx, d.note.trim(), P, y, iw, noteH, { weight: 500, max: noteH * 1.25 }); y += noteH + g }
+  ctx.fillRect(P, y, iw, rule); y += rule + g;
+  const bh = H - P - y, lab = Math.round(Math.max(22, bh * .22)), gl = 10;
+  const dw = s => db.set.wday ? ' · ' + wd(s).toUpperCase() : '';
+  if (!d.exp) {
+    fitText(ctx, 'PRODOTTO IL' + dw(d.date), P, y, iw, lab, { weight: 600 });
+    fitText(ctx, fmt(d.date), P, y + lab + gl, iw, bh - lab - gl);
+  } else {
+    const gc = 16, cw = (iw - gc) / 2, e = addD(d.date, d.exp);
+    fitText(ctx, 'PRODOTTO' + dw(d.date), P, y, cw, lab, { weight: 600 });
+    fitText(ctx, fmt(d.date, true), P, y + lab + gl, cw, bh - lab - gl);
+    const bx = P + cw + gc, pad = 12;
+    rrect(ctx, bx, y - 4, cw, bh + 4, 14);
+    fitText(ctx, 'SCADE' + dw(e), bx + pad, y + 4, cw - 2 * pad, lab - 4, { weight: 600, color: '#fff' });
+    fitText(ctx, fmt(e, true), bx + pad, y + lab + gl, cw - 2 * pad, bh - lab - gl - 8, { color: '#fff' });
+    ctx.fillStyle = '#000';
+  }
+}
+function drawCli(ctx, W, H, d) {
+  const P = 22;
+  fitText(ctx, up(d.name.trim() || 'Cognome'), P, P, W - 2 * P, H - 2 * P, { lines: 2, align: 'center' });
+}
+
+function render(type, d) {
+  const len = type === 'viv' ? db.set.lenViv : db.set.lenCli;
+  const W = DOTS, H = Math.max(150, Math.round(len * MM));
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const ctx = c.getContext('2d', { willReadFrequently: true });
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H); ctx.fillStyle = '#000';
+  (type === 'viv' ? drawViv : drawCli)(ctx, W, H, d);
+  const img = ctx.getImageData(0, 0, W, H), px = img.data, mono = new Uint8Array(W * H);
+  for (let i = 0, j = 0; i < px.length; i += 4, j++) {
+    const b = (px[i] * 299 + px[i + 1] * 587 + px[i + 2] * 114) / 1000 < 150 ? 1 : 0;
+    mono[j] = b; px[i] = px[i + 1] = px[i + 2] = b ? 0 : 255; px[i + 3] = 255;
+  }
+  ctx.putImageData(img, 0, 0);
+  return { c, mono, W, H, len };
+}
+
+/* ---------- linguaggio raster Brother QL ---------- */
+function packbits(d) {
+  const n = d.length; if (!n) return []; if (n === 1) return [0, d[0]];
+  const res = []; let buf = [], pos = 0, rep = 0, rle = false;
+  const fraw = () => { if (!buf.length) return; res.push(buf.length - 1, ...buf); buf = [] };
+  const frle = () => res.push(256 - (rep - 1), d[pos]);
+  while (pos < n - 1) {
+    const cur = d[pos];
+    if (d[pos] === d[pos + 1]) {
+      if (!rle) { fraw(); rle = true; rep = 1 }
+      else { if (rep === 127) { frle(); rep = 0 } rep++ }
+    } else if (rle) { rep++; frle(); rle = false; rep = 0 }
+    else { if (buf.length === 127) fraw(); buf.push(cur) }
+    pos++;
+  }
+  if (!rle) { buf.push(d[pos]); fraw() } else { rep++; frle() }
+  return res;
+}
+function buildJob(mono, W, H, copies, cutEach) {
+  const out = []; const P = (...a) => { for (const x of a) out.push(x) };
+  P(0x1B, 0x69, 0x61, 0x01);                       // modalità raster
+  for (let i = 0; i < 400; i++) out.push(0);       // invalidate
+  P(0x1B, 0x40, 0x1B, 0x69, 0x61, 0x01);            // init + raster
+  const lines = [];
+  for (let y = 0; y < H; y++) {
+    const r = new Uint8Array(HEAD_BYTES), o = y * W;
+    for (let x = 0; x < W; x++) if (mono[o + x]) { const c = 707 - x; r[c >> 3] |= 0x80 >> (c & 7) }
+    lines.push(packbits(r));
+  }
+  for (let p = 0; p < copies; p++) {
+    P(0x1B, 0x69, 0x7A, 0xCE, 0x0A, 62, 0, H & 255, (H >> 8) & 255, (H >> 16) & 255, (H >>> 24) & 255, p ? 1 : 0, 0);
+    P(0x1B, 0x69, 0x4D, 0x40);                     // taglio automatico
+    P(0x1B, 0x69, 0x41, cutEach ? 1 : Math.min(copies, 255));
+    P(0x1B, 0x69, 0x4B, 0x08);                     // taglia alla fine
+    P(0x1B, 0x69, 0x64, 35, 0);                    // margine
+    P(0x4D, 0x02);                                 // compressione
+    for (const l of lines) { out.push(0x67, 0x00, l.length); for (const b of l) out.push(b) }
+    out.push(p === copies - 1 ? 0x1A : 0x0C);
+  }
+  return Uint8Array.from(out);
+}
+
+/* ---------- stampante via Web Serial (Bluetooth SPP) ---------- */
+const E1 = { 1: 'Manca il rotolo di etichette', 2: 'Rotolo finito', 4: 'Taglierina bloccata', 16: 'Stampante occupata', 32: 'Stampante spenta' };
+const E2 = { 1: 'Rotolo non adatto: serve il 62 mm continuo', 2: 'Memoria della stampante piena', 4: 'Errore di trasmissione', 16: 'Coperchio aperto', 64: 'Il rotolo non avanza (finito o inceppato)', 128: 'Errore di sistema della stampante' };
+function statusErr(s) {
+  const m = [];
+  for (const [b, t] of Object.entries(E1)) if (s.e1 & b) m.push(t);
+  for (const [b, t] of Object.entries(E2)) if (s.e2 & b) m.push(t);
+  return m.join(' · ');
+}
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const withTimeout = (p, ms, msg) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error(msg)), ms))]);
+
+const Printer = {
+  port: null, open: false, rx: new Uint8Array(0), st: [], reader: null,
+  async init() {
+    if (!hasSerial) return pill('none');
+    try { const ps = await navigator.serial.getPorts(); if (ps.length) this.port = ps[ps.length - 1] } catch (e) {}
+    pill(this.port ? 'known' : 'off');
+  },
+  async choose() {
+    const p = await navigator.serial.requestPort({ filters: [{ bluetoothServiceClassId: SPP }], allowedBluetoothServiceClassIds: [SPP] });
+    if (this.port && this.port !== p) await this.close();
+    this.port = p; pill('known');
+  },
+  async connect() {
+    if (!this.port) await this.choose();
+    if (this.open && this.port.writable) return;
+    pill('busy', 'Collegamento…');
+    try { await withTimeout(this.port.open({ baudRate: 9600 }), 15000, 'La stampante non risponde. È accesa con il Bluetooth attivo?') }
+    catch (e) { if (e.name !== 'InvalidStateError') { pill('err'); throw e } }
+    this.open = true; this.rx = new Uint8Array(0); this.st = [];
+    this.loop(this.port);
+  },
+  async loop(port) {
+    while (this.open && port === this.port && port.readable) {
+      const r = this.reader = port.readable.getReader();
+      try { for (;;) { const { value, done } = await r.read(); if (done) break; if (value) this.feed(value) } }
+      catch (e) { this.open = false }
+      finally { try { r.releaseLock() } catch (e) {} }
+    }
+  },
+  feed(v) {
+    const b = new Uint8Array(this.rx.length + v.length); b.set(this.rx); b.set(v, this.rx.length); this.rx = b;
+    for (;;) {
+      let i = 0; while (i + 2 < this.rx.length && !(this.rx[i] === 0x80 && this.rx[i + 1] === 0x20 && this.rx[i + 2] === 0x42)) i++;
+      if (this.rx.length - i < 32) { this.rx = this.rx.slice(i); return }
+      const s = this.rx.slice(i, i + 32); this.rx = this.rx.slice(i + 32);
+      this.st.push({ model: s[4], e1: s[8], e2: s[9], width: s[10], type: s[11], kind: s[18], phase: s[19] });
+    }
+  },
+  async waitFor(from, pred, ms) {
+    const end = Date.now() + ms;
+    while (Date.now() < end) { for (let i = from; i < this.st.length; i++) if (pred(this.st[i], i)) return this.st[i]; await sleep(60) }
+    return null;
+  },
+  async write(data, prog) {
+    const w = this.port.writable.getWriter();
+    try { for (let i = 0; i < data.length; i += 1024) { await w.write(data.subarray(i, i + 1024)); prog && prog(Math.min(1, (i + 1024) / data.length)) } }
+    finally { w.releaseLock() }
+  },
+  async close() {
+    this.open = false;
+    try { await this.reader?.cancel() } catch (e) {}
+    try { await this.port?.close() } catch (e) {}
+  },
+  async status() {
+    const from = this.st.length;
+    const q = new Uint8Array(405); q.set([0x1B, 0x40, 0x1B, 0x69, 0x53], 400);
+    await this.write(q);
+    return this.waitFor(from, () => true, 2500);
+  },
+  check(s) {
+    if (!s) return;
+    const fatal = m => Object.assign(new Error(m), { fatal: true });
+    const e = statusErr(s); if (e) throw fatal(e);
+    if (s.type === 0x0B) throw fatal('Nella stampante ci sono etichette pretagliate: questa app usa il rotolo continuo da 62 mm.');
+    if (s.width && s.width !== 62) throw fatal(`Nella stampante c'è un rotolo da ${s.width} mm: questa app stampa sul 62 mm.`);
+  },
+  async print(job, pages, prog) {
+    let tries = 0;
+    for (;;) {
+      try {
+        await this.connect();
+        pill('busy', 'Stampa…');
+        const s = await this.status();
+        this.check(s);
+        const from = this.st.length;
+        await this.write(job, prog);
+        if (!s) { pill('on'); return false }            // la stampante non risponde allo stato: non aspettiamo conferme
+        const end = Date.now() + 7000 + pages * 2500;
+        while (Date.now() < end) {
+          const got = this.st.slice(from), err = got.find(x => x.kind === 2);
+          if (err) throw Object.assign(new Error(statusErr(err) || 'La stampante ha segnalato un errore'), { fatal: true });
+          if (got.filter(x => x.kind === 1).length >= pages) { pill('on'); return true }
+          await sleep(80);
+        }
+        pill('on'); return false;
+      } catch (e) {
+        if (e.name === 'NotFoundError') { pill(this.port ? 'known' : 'off'); throw e }
+        if (e.fatal || tries++ >= 1) { pill('err'); throw e }
+        await this.close(); await sleep(600);
+      }
+    }
+  }
+};
+
+function pill(s, txt) {
+  const el = $('#pill'); el.dataset.s = s;
+  el.querySelector('span').textContent = txt || {
+    none: 'Bluetooth non disponibile', off: 'Collega stampante', known: 'QL-820NWB', on: 'QL-820NWB collegata', err: 'Stampante: errore', busy: 'Stampa…'
+  }[s];
+  renderPrnInfo();
+}
+
+/* ---------- UI ---------- */
+const nameIn = $('#name');
+function cur() { return S[S.tab] }
+function list() { return db.items[S.tab] }
+function sorted() { return [...list()].sort((a, b) => b.n - a.n || b.t - a.t || a.name.localeCompare(b.name, 'it')) }
+
+function renderChips() {
+  const box = $('#chips'), q = norm(nameIn.value), all = sorted();
+  const exact = all.find(i => i.k === q);
+  let items = q && !exact ? all.filter(i => i.k.includes(q)) : all;
+  const lim = S.all || S.edit || q ? items.length : 12;
+  const shown = items.slice(0, lim);
+  $('#chipsTitle').textContent = q && !exact ? 'Trovate in memoria' : (S.tab === 'viv' ? 'Più stampate' : 'Clienti più stampati');
+  box.classList.toggle('editing', S.edit);
+  $('#editBtn').textContent = S.edit ? 'Fine' : 'Modifica';
+  $('#editBtn').hidden = !all.length;
+  box.innerHTML = shown.map(i => `<button type="button" class="chip" data-k="${esc(i.k)}" aria-pressed="${exact && exact.k === i.k}"><span>${esc(i.name)}</span>${i.n ? `<em>${i.n}</em>` : ''}<span class="x" aria-label="Elimina">×</span></button>`).join('')
+    + (items.length > lim ? `<button type="button" class="more" id="moreBtn">Mostra tutte (${items.length})</button>` : '')
+    + (!shown.length ? `<p class="empty">${q ? 'Nuova etichetta: verrà ricordata dopo la stampa.' : (S.tab === 'viv' ? 'Le etichette che stampi appariranno qui, in ordine di utilizzo.' : 'I nomi dei clienti che stampi appariranno qui, in ordine di utilizzo.')}</p>` : '');
+  const exN = list().filter(i => i.ex && !i.n).length;
+  $('#chipsNote').hidden = !(exN && !q && S.tab === 'viv');
+  $('#chipsNote').textContent = 'Alcuni pulsanti sono esempi: toccali per provarli, oppure eliminali da Modifica.';
+}
+
+function renderForm() {
+  const v = S.viv;
+  $('.viv').hidden = S.tab !== 'viv';
+  $('#nameLab').textContent = S.tab === 'viv' ? 'Ingrediente o preparazione' : 'Nome o cognome del cliente';
+  nameIn.placeholder = S.tab === 'viv' ? 'es. Scarola' : 'es. Rossi';
+  nameIn.value = cur().name;
+  $('#clr').hidden = !nameIn.value;
+  $('#vDate').value = v.date; $('#vNote').value = v.note;
+  $('#expO').textContent = v.exp ? `${v.exp} ${v.exp === 1 ? 'giorno' : 'giorni'} · ${wd(addD(v.date, v.exp))} ${fmt(addD(v.date, v.exp), true)}` : 'nessuna';
+  $('#noteList').innerHTML = [...new Set(db.items.viv.map(i => i.note).filter(Boolean))].map(n => `<option value="${esc(n)}">`).join('');
+}
+
+function renderPreview() {
+  if (S.tab === 'log') return;
+  const r = render(S.tab, cur()), pv = $('#pv');
+  pv.width = r.W; pv.height = r.H; pv.getContext('2d').drawImage(r.c, 0, 0);
+  pv.style.width = `min(100%, 420px, ${Math.round(innerHeight * .27 * r.W / r.H)}px)`;
+  $('#pvinfo').textContent = `Anteprima · 62 × ${r.len} mm`;
+}
+function renderCopies() {
+  $('#cpO').textContent = S.copies;
+  $('#print').textContent = S.tab === 'log' ? '' : (hasSerial || inFrame ? 'Stampa' : 'Condividi immagine') + (S.copies > 1 ? ` ${S.copies} copie` : '');
+}
+function renderAll() {
+  const lg = S.tab === 'log';
+  $('#edit').hidden = lg; $('#log').hidden = !lg; $('.bar').hidden = lg;
+  document.querySelectorAll('.tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === S.tab));
+  if (lg) return renderLog();
+  renderForm(); renderChips(); renderPreview(); renderCopies();
+}
+
+function renderLog() {
+  const box = $('#log');
+  if (!db.log.length) { box.innerHTML = '<p class="empty">Qui trovi le ultime etichette stampate, per ristamparle con un tocco.</p>'; return }
+  let last = '', h = '<ul>';
+  db.log.forEach((e, i) => {
+    const d = new Date(e.at), day = ymd(d);
+    if (day !== last) { h += `</ul><p class="day">${day === today() ? 'Oggi' : day === addD(today(), -1) ? 'Ieri' : wd(day) + ' ' + fmt(day)}</p><ul>`; last = day }
+    const det = e.type === 'viv'
+      ? `Prodotto ${fmt(e.date, true)}${e.exp ? ' · scade ' + fmt(addD(e.date, e.exp), true) : ''}${e.note ? ' · ' + e.note : ''}`
+      : 'Cliente';
+    h += `<li><div><b>${esc(e.name)}</b><span>${esc(det)} · ${p2(d.getHours())}:${p2(d.getMinutes())}${e.copies > 1 ? ' · ' + e.copies + ' copie' : ''}</span></div><button type="button" data-i="${i}">Apri</button></li>`;
+  });
+  box.innerHTML = (h + '</ul>').replace('<ul></ul>', '');
+}
+
+function pick(item, printNow) {
+  const t = S.tab, s = S[t];
+  s.name = item.name;
+  if (t === 'viv') { s.note = item.note || ''; s.exp = item.exp || 0; s.date = today(); s.auto = true }
+  renderForm(); renderChips(); renderPreview();
+  if (printNow) doPrint();
+}
+
+function remember(type, d, copies) {
+  const k = norm(d.name), arr = db.items[type];
+  let it = arr.find(i => i.k === k);
+  if (!it) { it = { k, name: d.name.trim(), n: 0, t: 0 }; arr.push(it) }
+  it.name = d.name.trim(); it.n++; it.t = Date.now(); delete it.ex;
+  if (type === 'viv') { it.note = d.note.trim(); it.exp = d.exp }
+  db.log.unshift({ type, name: it.name, date: d.date, exp: d.exp || 0, note: (d.note || '').trim(), copies, at: Date.now() });
+  db.log.length = Math.min(db.log.length, 300);
+  save();
+}
+
+/* ---------- stampa ---------- */
+async function doPrint() {
+  if (S.busy || S.tab === 'log') return;
+  const t = S.tab, d = { ...cur() };
+  if (!d.name.trim()) { nameIn.focus(); return toast(t === 'viv' ? 'Scrivi il nome dell\'ingrediente' : 'Scrivi il nome del cliente') }
+  if (t === 'viv' && S.viv.auto) d.date = S.viv.date = today();
+  const r = render(t, d), btn = $('#print'), copies = S.copies;
+  if (!hasSerial) {
+    if (inFrame) return msg('Solo anteprima', '<p>Da questa anteprima non si può stampare. Apri l\'app dal suo indirizzo in <b>Chrome su Android</b> (vedi la guida nelle impostazioni) per stampare via Bluetooth.</p>');
+    await shareImage(r.c, d.name);
+    remember(t, d, copies); renderChips(); return;
+  }
+  S.busy = true; btn.disabled = true;
+  try {
+    const job = buildJob(r.mono, r.W, r.H, copies, db.set.cut);
+    const ok = await Printer.print(job, copies, f => { btn.textContent = `Invio ${Math.round(f * 100)}%` });
+    remember(t, d, copies);
+    toast((ok ? 'Stampata: ' : 'Inviata: ') + d.name.trim() + (copies > 1 ? ` × ${copies}` : ''));
+    S.copies = 1;
+  } catch (e) {
+    if (e.name === 'NotFoundError') toast('Nessuna stampante scelta');
+    else if (e.name === 'SecurityError') msg('Bluetooth bloccato', '<p>Il browser non ha il permesso di usare la stampante. Apri l\'app in Chrome (non dentro un\'altra app) e riprova.</p>');
+    else msg('Stampa non riuscita', `<p>${esc(e.message || e)}</p>` + (e.fatal ? '' : '<p>Controlla che la stampante sia accesa, con il Bluetooth attivo e associata al telefono.</p>'));
+  } finally { S.busy = false; btn.disabled = false; renderChips(); renderCopies() }
+}
+async function shareImage(c, name) {
+  const blob = await new Promise(r => c.toBlob(r, 'image/png'));
+  const file = new File([blob], `etichetta-${norm(name).replace(/[^a-z0-9]+/g, '-')}.png`, { type: 'image/png' });
+  try {
+    if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: name }); return }
+  } catch (e) { if (e.name === 'AbortError') return }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = file.name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+
+/* ---------- messaggi ---------- */
+let tt;
+function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => el.classList.remove('on'), 2600) }
+function msg(title, html) { $('#msgT').textContent = title; $('#msgB').innerHTML = html; $('#msg').showModal() }
+
+function renderPrnInfo() {
+  const el = $('#prnInfo'); if (!el) return;
+  el.textContent = !hasSerial
+    ? (inFrame ? 'Questa è un\'anteprima: per stampare apri l\'app in Chrome su Android.' : 'Questo browser non può usare il Bluetooth. Su Android usa Chrome. Su iPhone puoi condividere l\'immagine dell\'etichetta con l\'app Brother iPrint&Label.')
+    : Printer.port ? 'Stampante scelta. Si collega da sola quando stampi.' : 'Nessuna stampante scelta.';
+  $('#pick').hidden = $('#test').hidden = !hasSerial;
+}
+function renderSettings() {
+  const lens = [20, 25, 29, 33, 38, 45, 50, 62, 75, 100];
+  for (const id of ['lenViv', 'lenCli']) $('#' + id).innerHTML = lens.map(l => `<option value="${l}" ${db.set[id] === l ? 'selected' : ''}>62 × ${l} mm</option>`).join('');
+  $('#sUpper').checked = db.set.upper; $('#sWday').checked = db.set.wday; $('#sCut').checked = db.set.cut; $('#sOne').checked = db.set.oneTap;
+  const n = db.items.viv.filter(i => !i.ex).length + db.items.cli.length;
+  $('#memInfo').textContent = `${n} etichette ricordate, ${db.log.length} stampe nello storico.` + (canStore ? '' : ' Attenzione: questo browser non salva i dati.');
+  renderPrnInfo();
+}
+
+/* ---------- eventi ---------- */
+document.querySelector('.tabs').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  S.tab = b.dataset.tab; S.edit = false; S.all = false; renderAll(); scrollTo(0, 0);
+});
+nameIn.addEventListener('input', () => { cur().name = nameIn.value; $('#clr').hidden = !nameIn.value; renderChips(); renderPreview() });
+nameIn.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); nameIn.blur() } });
+$('#clr').addEventListener('click', () => { cur().name = ''; renderForm(); renderChips(); renderPreview(); nameIn.focus() });
+$('#chips').addEventListener('click', e => {
+  if (e.target.id === 'moreBtn') { S.all = true; return renderChips() }
+  const b = e.target.closest('.chip'); if (!b) return;
+  const arr = list(), i = arr.findIndex(x => x.k === b.dataset.k); if (i < 0) return;
+  if (S.edit) { arr.splice(i, 1); save(); renderChips(); return }
+  pick(arr[i], db.set.oneTap);
+});
+$('#editBtn').addEventListener('click', () => { S.edit = !S.edit; renderChips() });
+$('#vDate').addEventListener('change', e => { S.viv.date = e.target.value || today(); S.viv.auto = S.viv.date === today(); renderForm(); renderPreview() });
+document.querySelector('.quick').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S.viv.date = addD(today(), +b.dataset.d); S.viv.auto = b.dataset.d === '0'; renderForm(); renderPreview() });
+$('#expM').addEventListener('click', () => { const i = EXP.indexOf(S.viv.exp); S.viv.exp = EXP[Math.max(0, (i < 0 ? 1 : i) - 1)]; renderForm(); renderPreview() });
+$('#expP').addEventListener('click', () => { const i = EXP.indexOf(S.viv.exp); S.viv.exp = EXP[Math.min(EXP.length - 1, i + 1)]; renderForm(); renderPreview() });
+$('#vNote').addEventListener('input', e => { S.viv.note = e.target.value; renderPreview() });
+$('#cpM').addEventListener('click', () => { S.copies = Math.max(1, S.copies - 1); renderCopies() });
+$('#cpP').addEventListener('click', () => { S.copies = Math.min(50, S.copies + 1); renderCopies() });
+$('#print').addEventListener('click', doPrint);
+$('#log').addEventListener('click', e => {
+  const b = e.target.closest('button[data-i]'); if (!b) return;
+  const x = db.log[+b.dataset.i]; if (!x) return;
+  S.tab = x.type;
+  if (x.type === 'viv') Object.assign(S.viv, { name: x.name, date: x.date, auto: x.date === today(), exp: x.exp, note: x.note });
+  else S.cli.name = x.name;
+  S.copies = x.copies || 1; renderAll(); scrollTo(0, 0);
+});
+
+$('#pill').addEventListener('click', async () => {
+  if (!hasSerial) return msg('Stampa diretta non disponibile', `<p>${esc($('#prnInfo').textContent)}</p>`);
+  if (!Printer.port) { try { await Printer.choose(); toast('Stampante scelta') } catch (e) { if (e.name !== 'NotFoundError') msg('Errore', `<p>${esc(e.message)}</p>`) } return }
+  testPrinter();
+});
+async function testPrinter() {
+  if (S.busy) return; S.busy = true;
+  try {
+    await Printer.connect(); pill('busy', 'Verifica…');
+    const s = await Printer.status();
+    if (!s) { pill('on'); toast('Collegata (nessuna risposta di stato)'); return }
+    Printer.check(s); pill('on');
+    toast(`Pronta · rotolo ${s.width} mm ${s.type === 0x0A ? 'continuo' : ''}`);
+  } catch (e) { pill('err'); msg('Stampante non pronta', `<p>${esc(e.message)}</p>`) }
+  finally { S.busy = false }
+}
+$('#gear').addEventListener('click', () => { renderSettings(); $('#dlg').showModal() });
+$('#dlgX').addEventListener('click', () => $('#dlg').close());
+$('#msgX').addEventListener('click', () => $('#msg').close());
+$('#dlg').addEventListener('close', renderAll);
+$('#pick').addEventListener('click', async () => { try { await Printer.choose(); toast('Stampante scelta') } catch (e) { if (e.name !== 'NotFoundError') msg('Errore', `<p>${esc(e.message)}</p>`) } });
+$('#test').addEventListener('click', () => { $('#dlg').close(); testPrinter() });
+const setMap = { sUpper: 'upper', sWday: 'wday', sCut: 'cut', sOne: 'oneTap' };
+for (const [id, k] of Object.entries(setMap)) $('#' + id).addEventListener('change', e => { db.set[k] = e.target.checked; save() });
+for (const id of ['lenViv', 'lenCli']) $('#' + id).addEventListener('change', e => { db.set[id] = +e.target.value; save() });
+$('#exp').addEventListener('click', async () => {
+  const txt = JSON.stringify(db, null, 1), name = `etichette-backup-${today()}.json`;
+  const file = new File([txt], name, { type: 'application/json' });
+  try { if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file] }); return } } catch (e) { if (e.name === 'AbortError') return }
+  try { const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; a.click() } catch (e) {}
+  try { await navigator.clipboard.writeText(txt); toast('Backup copiato negli appunti') } catch (e) {}
+});
+$('#imp').addEventListener('change', async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try {
+    const j = JSON.parse(await f.text()); if (!j.items) throw 0;
+    db = { v: 1, items: { viv: j.items.viv || [], cli: j.items.cli || [] }, log: j.log || [], set: { ...DEF, ...j.set } };
+    save(); renderSettings(); toast('Backup importato');
+  } catch (er) { msg('Importazione non riuscita', '<p>Il file non è un backup valido di questa app.</p>') }
+  e.target.value = '';
+});
+let wipeArm = 0;
+$('#wipe').addEventListener('click', e => {
+  if (Date.now() - wipeArm > 4000) { wipeArm = Date.now(); e.target.textContent = 'Tocca ancora per confermare'; return }
+  db = { v: 1, items: { viv: [], cli: [] }, log: [], set: db.set }; save(); e.target.textContent = 'Cancella memoria'; renderSettings(); toast('Memoria cancellata');
+});
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible') return;
+  if (S.viv.auto && S.viv.date !== today()) { S.viv.date = today(); renderAll() }
+});
+
+/* ---------- avvio ---------- */
+if (!hasSerial && !inFrame) {
+  const w = $('#warn'); w.hidden = false;
+  w.innerHTML = '<b>Stampa Bluetooth diretta non disponibile in questo browser.</b>Su Android apri l\'app con Chrome. Qui puoi comunque preparare l\'etichetta e condividerne l\'immagine con l\'app Brother iPrint&amp;Label.';
+}
+Printer.init();
+renderAll();
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(renderPreview);
+if ('serviceWorker' in navigator && !inFrame && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+window.__etichette = { render, buildJob, packbits, S, db: () => db, Printer };
+}
+</script>
+</body>
+</html>
