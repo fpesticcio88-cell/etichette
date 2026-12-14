@@ -749,6 +749,7 @@ $('#wipe').addEventListener('click', e => {
   db = { v: 1, items: { viv: [], cli: [] }, log: [], set: db.set }; save(); e.target.textContent = 'Cancella memoria'; renderSettings(); toast('Memoria cancellata');
 });
 document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') { if (!S.busy && Printer.open) Printer.close().then(() => pill(Printer.port ? 'known' : 'off')); return }
   if (document.visibilityState !== 'visible') return;
   if (S.viv.auto && S.viv.date !== today()) { S.viv.date = today(); renderAll() }
 });
