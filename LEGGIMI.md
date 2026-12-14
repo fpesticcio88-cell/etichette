@@ -48,7 +48,7 @@ Safari non permette alle pagine web di usare il Bluetooth. Su iPhone l'app funzi
 
 ## Impostazioni (icona ingranaggio)
 
-- Lunghezza delle etichette vivande (predefinita 38 mm) e clienti (predefinita 29 mm).
+- Lunghezza delle etichette vivande (predefinita 38 mm) e clienti (predefinita 29 mm), da 13 mm (il minimo della stampante) a 100 mm. Sotto i 29 mm le vivande usano un formato compatto: nome a sinistra, date a destra.
 - Nomi in maiuscolo, giorno della settimana sulle date.
 - Taglio di ogni etichetta oppure un solo taglio alla fine.
 - **Stampa subito toccando un pulsante rapido**: un tocco su "Scarola" stampa subito l'etichetta con la data di oggi.

@@ -296,7 +296,30 @@ function fitText(ctx, text, x, y, w, h, o = {}) {
 const up = s => db.set.upper ? s.toLocaleUpperCase('it-IT') : s;
 function rrect(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); ctx.fill() }
 
+function drawVivSmall(ctx, W, H, d) {
+  // etichette corte (13–28 mm): nome a sinistra, date a destra
+  const px = 20, py = H < 200 ? 8 : 14, iw = W - 2 * px, ih = H - 2 * py, gap = 14, rule = 4;
+  const rw = Math.round(iw * .4), lw = iw - rw - 2 * gap - rule;
+  const noteH = d.note && ih >= 140 ? Math.round(ih * .26) : 0;
+  fitText(ctx, up(d.name.trim() || 'Ingrediente'), px, py, lw, ih - (noteH ? noteH + 8 : 0), { lines: 2 });
+  if (noteH) fitText(ctx, d.note.trim(), px, py + ih - noteH, lw, noteH, { weight: 500 });
+  const rx = px + lw + gap; ctx.fillRect(rx, py, rule, ih);
+  const x2 = rx + rule + gap, w2 = W - px - x2;
+  if (!d.exp) {
+    const lab = Math.round(Math.min(ih * .3, 40)), dh = Math.min(ih - lab - 8, Math.round(w2 * .28));
+    const y0 = py + (ih - lab - 8 - dh) / 2;
+    fitText(ctx, 'PRODOTTO', x2, y0, w2, lab, { weight: 600 });
+    fitText(ctx, fmt(d.date, true), x2, y0 + lab + 8, w2, dh);
+  } else {
+    const rh = (ih - 8) / 2, pad = 8, e = addD(d.date, d.exp);
+    fitText(ctx, 'PROD ' + fmt(d.date).slice(0, 5), x2, py, w2, rh);
+    rrect(ctx, x2 - pad, py + rh + 4, w2 + pad, rh + 4 + Math.min(py, 6), 10);
+    fitText(ctx, 'SCAD ' + fmt(e).slice(0, 5), x2, py + rh + 10, w2 - pad, rh - 6, { color: '#fff' });
+    ctx.fillStyle = '#000';
+  }
+}
 function drawViv(ctx, W, H, d) {
+  if (H < 330) return drawVivSmall(ctx, W, H, d);
   const P = 22, iw = W - 2 * P, ih = H - 2 * P, g = 12, rule = 6;
   const dateH = Math.round(Math.max(112, Math.min(200, ih * .4)));
   const noteH = d.note ? Math.round(Math.max(36, Math.min(60, ih * .13))) : 0;
@@ -322,8 +345,8 @@ function drawViv(ctx, W, H, d) {
   }
 }
 function drawCli(ctx, W, H, d) {
-  const P = 22;
-  fitText(ctx, up(d.name.trim() || 'Cognome'), P, P, W - 2 * P, H - 2 * P, { lines: 2, align: 'center' });
+  const P = 22, py = H < 200 ? 8 : H < 330 ? 14 : 22;
+  fitText(ctx, up(d.name.trim() || 'Cognome'), P, py, W - 2 * P, H - 2 * py, { lines: 2, align: 'center' });
 }
 
 function render(type, d) {
@@ -638,8 +661,8 @@ function renderPrnInfo() {
   $('#pick').hidden = $('#test').hidden = !hasSerial;
 }
 function renderSettings() {
-  const lens = [20, 25, 29, 33, 38, 45, 50, 62, 75, 100];
-  for (const id of ['lenViv', 'lenCli']) $('#' + id).innerHTML = lens.map(l => `<option value="${l}" ${db.set[id] === l ? 'selected' : ''}>62 × ${l} mm</option>`).join('');
+  const lens = [13, 15, 17, 20, 25, 29, 33, 38, 45, 50, 62, 75, 100];
+  for (const id of ['lenViv', 'lenCli']) $('#' + id).innerHTML = lens.map(l => `<option value="${l}" ${db.set[id] === l ? 'selected' : ''}>62 × ${l} mm${l === 13 ? ' (minimo)' : ''}</option>`).join('');
   $('#sUpper').checked = db.set.upper; $('#sWday').checked = db.set.wday; $('#sCut').checked = db.set.cut; $('#sOne').checked = db.set.oneTap;
   const n = db.items.viv.filter(i => !i.ex).length + db.items.cli.length;
   $('#memInfo').textContent = `${n} etichette ricordate, ${db.log.length} stampe nello storico.` + (canStore ? '' : ' Attenzione: questo browser non salva i dati.');
