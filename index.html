@@ -175,11 +175,13 @@ dialog::backdrop{background:#0008}
     <p id="prnInfo"></p>
     <div class="btns"><button id="pick" class="chipbtn" type="button">Scegli stampante</button><button id="test" class="chipbtn" type="button">Verifica</button></div>
     <details><summary>Come collegare la QL-820NWB via Bluetooth</summary>
-      <ol>
-        <li>Sulla stampante: <b>Menu → Impostazioni Bluetooth → Bluetooth (On)</b>.</li>
-        <li>Sul telefono: <b>Impostazioni → Bluetooth</b>, associa <b>QL-820NWB…</b> (se chiede un PIN prova 0000).</li>
-        <li>Apri questa app in <b>Chrome</b> su Android, tocca <b>Collega stampante</b> e scegli la QL-820NWB.</li>
-        <li>La prossima volta si ricollega da sola quando stampi.</li>
+      <ol id="pairSteps">
+        <li>Sulla stampante premi <b>Menu</b>, cerca la voce <b>Bluetooth</b> e mettila su <b>On</b>. Se c'è anche "visibile" o "rilevabile", mettila su On. Sul display compare il simbolo del Bluetooth.</li>
+        <li>La stampante si associa a <b>un solo dispositivo alla volta</b>: se era collegata a un altro telefono, tablet o computer, scollegala da lì.</li>
+        <li>Sul telefono: <b>Impostazioni → Dispositivi connessi → Associa nuovo dispositivo</b> e tocca <b>QL-820NWB…</b>. Se chiede un PIN, prova le ultime 4 cifre del numero di serie (etichetta sotto la stampante) oppure 0000.</li>
+        <li>Se il telefono non la vede: spegni e riaccendi la stampante e ripeti la ricerca.</li>
+        <li>Se la stampante è associata ma la lista di Chrome resta vuota: <b>Impostazioni → App → Chrome → Autorizzazioni → Dispositivi nelle vicinanze → Consenti</b>.</li>
+        <li>Torna qui, tocca <b>Collega stampante</b> e scegli la QL-820NWB. Le volte successive si ricollega da sola.</li>
       </ol>
     </details>
     <h3>Etichette</h3>
@@ -605,7 +607,7 @@ async function doPrint() {
     toast((ok ? 'Stampata: ' : 'Inviata: ') + d.name.trim() + (copies > 1 ? ` × ${copies}` : ''));
     S.copies = 1;
   } catch (e) {
-    if (e.name === 'NotFoundError') toast('Nessuna stampante scelta');
+    if (e.name === 'NotFoundError') pairHelp();
     else if (e.name === 'SecurityError') msg('Bluetooth bloccato', '<p>Il browser non ha il permesso di usare la stampante. Apri l\'app in Chrome (non dentro un\'altra app) e riprova.</p>');
     else msg('Stampa non riuscita', `<p>${esc(e.message || e)}</p>` + (e.fatal ? '' : '<p>Controlla che la stampante sia accesa, con il Bluetooth attivo e associata al telefono.</p>'));
   } finally { S.busy = false; btn.disabled = false; renderChips(); renderCopies() }
@@ -625,6 +627,9 @@ let tt;
 function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => el.classList.remove('on'), 2600) }
 function msg(title, html) { $('#msgT').textContent = title; $('#msgB').innerHTML = html; $('#msg').showModal() }
 
+function pairHelp() {
+  msg('La stampante non compare?', '<p>Chrome mostra solo le stampanti già associate al telefono nelle impostazioni Bluetooth.</p><ol>' + $('#pairSteps').innerHTML + '</ol>');
+}
 function renderPrnInfo() {
   const el = $('#prnInfo'); if (!el) return;
   el.textContent = !hasSerial
@@ -676,7 +681,7 @@ $('#log').addEventListener('click', e => {
 
 $('#pill').addEventListener('click', async () => {
   if (!hasSerial) return msg('Stampa diretta non disponibile', `<p>${esc($('#prnInfo').textContent)}</p>`);
-  if (!Printer.port) { try { await Printer.choose(); toast('Stampante scelta') } catch (e) { if (e.name !== 'NotFoundError') msg('Errore', `<p>${esc(e.message)}</p>`) } return }
+  if (!Printer.port) { try { await Printer.choose(); toast('Stampante scelta') } catch (e) { e.name === 'NotFoundError' ? pairHelp() : msg('Errore', `<p>${esc(e.message)}</p>`) } return }
   testPrinter();
 });
 async function testPrinter() {
@@ -694,7 +699,7 @@ $('#gear').addEventListener('click', () => { renderSettings(); $('#dlg').showMod
 $('#dlgX').addEventListener('click', () => $('#dlg').close());
 $('#msgX').addEventListener('click', () => $('#msg').close());
 $('#dlg').addEventListener('close', renderAll);
-$('#pick').addEventListener('click', async () => { try { await Printer.choose(); toast('Stampante scelta') } catch (e) { if (e.name !== 'NotFoundError') msg('Errore', `<p>${esc(e.message)}</p>`) } });
+$('#pick').addEventListener('click', async () => { try { await Printer.choose(); toast('Stampante scelta') } catch (e) { if (e.name === 'NotFoundError') { $('#dlg').close(); pairHelp() } else msg('Errore', `<p>${esc(e.message)}</p>`) } });
 $('#test').addEventListener('click', () => { $('#dlg').close(); testPrinter() });
 const setMap = { sUpper: 'upper', sWday: 'wday', sCut: 'cut', sOne: 'oneTap' };
 for (const [id, k] of Object.entries(setMap)) $('#' + id).addEventListener('change', e => { db.set[k] = e.target.checked; save() });
