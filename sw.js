@@ -1,5 +1,5 @@
 // Funzionamento offline: tiene in cache i file dell'app e li aggiorna quando c'è rete.
-const CACHE = 'etichette-v5';
+const CACHE = 'etichette-v6';
 const FILES = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); self.skipWaiting() });
 self.addEventListener('activate', e => {

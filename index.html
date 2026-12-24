@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Etichette</title>
-<meta name="claude:search" content="App per stampare etichette su una Brother QL-820NWB da smartphone o tablet via Bluetooth. Due tipi di etichetta: vivande (ingrediente, data di produzione, scadenza, nota) e clienti (solo nome o cognome). Ricorda le etichette più stampate come pulsanti rapidi, mostra l'anteprima e tiene uno storico. Interfaccia mobile a fascia rossa con grandi pulsanti.">
+<meta name="claude:search" content="App per stampare etichette su una Brother QL-820NWB da smartphone o tablet via Bluetooth. Due tipi di etichetta: vivande (ingrediente, data di produzione, scadenza, nota) e clienti (nome o cognome, con il piatto facoltativo). Ricorda le etichette più stampate come pulsanti rapidi, mostra l'anteprima e tiene uno storico. Interfaccia mobile a fascia rossa con grandi pulsanti.">
 <meta name="theme-color" content="#d4271d">
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="manifest" href="manifest.webmanifest">
@@ -147,6 +147,16 @@ dialog::backdrop{background:#0008}
         <div id="chips" class="chips"></div>
         <p id="chipsNote" class="note" hidden></p>
       </div>
+      <div class="card cli" hidden>
+        <label class="namew"><span>Piatto <small>facoltativo, stampato sotto il nome</small></span>
+          <input id="cDish" type="text" autocomplete="off" autocapitalize="sentences" enterkeyhint="done" placeholder="es. Risotto alla zucca" style="padding-right:52px">
+          <button id="dClr" class="clr" style="bottom:3px" type="button" aria-label="Togli il piatto" hidden>×</button>
+        </label>
+        <div id="dishBox">
+          <div class="sec"><h2 id="dishTitle">Piatti più stampati</h2><button id="dEditBtn" class="link" type="button">Modifica</button></div>
+          <div id="dishChips" class="chips"></div>
+        </div>
+      </div>
       <div class="card viv">
         <div class="row">
           <label>Prodotto il<input id="vDate" type="date"></label>
@@ -237,11 +247,11 @@ function load() {
 }
 function seed() {
   const ex = ['Scarola', 'Brodo vegetale', 'Ragù', 'Besciamella', 'Fondo bruno', 'Maionese'];
-  return { v: 1, items: { viv: ex.map(n => ({ k: norm(n), name: n, note: '', exp: 0, n: 0, t: 0, ex: true })), cli: [] }, log: [], set: { ...DEF } };
+  return { v: 1, items: { viv: ex.map(n => ({ k: norm(n), name: n, note: '', exp: 0, n: 0, t: 0, ex: true })), cli: [], dish: [] }, log: [], set: { ...DEF } };
 }
 let db = load() || seed();
 db.set = { ...DEF, ...db.set };
-db.items.viv ||= []; db.items.cli ||= []; db.log ||= [];
+db.items.viv ||= []; db.items.cli ||= []; db.items.dish ||= []; db.log ||= [];
 function save() {
   if (!canStore) return;
   try { localStorage.setItem(KEY, JSON.stringify(db)) } catch (e) { canStore = false; toast('Memoria del browser non disponibile') }
@@ -249,9 +259,9 @@ function save() {
 
 /* ---------- stato ---------- */
 const S = {
-  tab: 'viv', copies: 1, edit: false, all: false, busy: false,
+  tab: 'viv', copies: 1, edit: false, all: false, dEdit: false, dAll: false, busy: false,
   viv: { name: '', date: today(), auto: true, exp: 0, note: '' },
-  cli: { name: '' }
+  cli: { name: '', dish: '' }
 };
 const EXP = [0, 1, 2, 3, 4, 5, 6, 7, 10, 14, 21, 30];
 
@@ -345,8 +355,15 @@ function drawViv(ctx, W, H, d) {
   }
 }
 function drawCli(ctx, W, H, d) {
-  const P = 22, py = H < 200 ? 8 : H < 330 ? 14 : 22;
-  fitText(ctx, up(d.name.trim() || 'Cognome'), P, py, W - 2 * P, H - 2 * py, { lines: 2, align: 'center' });
+  const P = 22, py = H < 200 ? 8 : H < 330 ? 14 : 22, iw = W - 2 * P, ih = H - 2 * py;
+  const name = up(d.name.trim() || 'Cognome'), dish = (d.dish || '').trim();
+  if (!dish) return fitText(ctx, name, P, py, iw, ih, { lines: 2, align: 'center' });
+  // nome grande sopra, linea, piatto sotto
+  const rule = H < 200 ? 3 : 5, g = H < 200 ? 7 : H < 330 ? 11 : 16;
+  const dishH = Math.round((ih - 2 * g - rule) * .42), nameH = ih - 2 * g - rule - dishH;
+  fitText(ctx, name, P, py, iw, nameH, { lines: 2, align: 'center' });
+  ctx.fillRect(P, py + nameH + g, iw, rule);
+  fitText(ctx, up(dish), P, py + nameH + 2 * g + rule, iw, dishH, { weight: 700, lines: 2, align: 'center' });
 }
 
 function render(type, d) {
@@ -525,19 +542,21 @@ function pill(s, txt) {
 const nameIn = $('#name');
 function cur() { return S[S.tab] }
 function list() { return db.items[S.tab] }
-function sorted() { return [...list()].sort((a, b) => b.n - a.n || b.t - a.t || a.name.localeCompare(b.name, 'it')) }
+const byUse = arr => [...arr].sort((a, b) => b.n - a.n || b.t - a.t || a.name.localeCompare(b.name, 'it'));
+const sorted = () => byUse(list());
+const chipHtml = (i, on) => `<button type="button" class="chip" data-k="${esc(i.k)}" aria-pressed="${on}"><span>${esc(i.name)}</span>${i.n ? `<em>${i.n}</em>` : ''}<span class="x" aria-label="Elimina">×</span></button>`;
 
 function renderChips() {
   const box = $('#chips'), q = norm(nameIn.value), all = sorted();
   const exact = all.find(i => i.k === q);
   let items = q && !exact ? all.filter(i => i.k.includes(q)) : all;
-  const lim = S.all || S.edit || q ? items.length : 12;
+  const lim = S.all || S.edit || q ? items.length : S.tab === 'cli' ? 8 : 12;
   const shown = items.slice(0, lim);
   $('#chipsTitle').textContent = q && !exact ? 'Trovate in memoria' : (S.tab === 'viv' ? 'Più stampate' : 'Clienti più stampati');
   box.classList.toggle('editing', S.edit);
   $('#editBtn').textContent = S.edit ? 'Fine' : 'Modifica';
   $('#editBtn').hidden = !all.length;
-  box.innerHTML = shown.map(i => `<button type="button" class="chip" data-k="${esc(i.k)}" aria-pressed="${exact && exact.k === i.k}"><span>${esc(i.name)}</span>${i.n ? `<em>${i.n}</em>` : ''}<span class="x" aria-label="Elimina">×</span></button>`).join('')
+  box.innerHTML = shown.map(i => chipHtml(i, !!exact && exact.k === i.k)).join('')
     + (items.length > lim ? `<button type="button" class="more" id="moreBtn">Mostra tutte (${items.length})</button>` : '')
     + (!shown.length ? `<p class="empty">${q ? 'Nuova etichetta: verrà ricordata dopo la stampa.' : (S.tab === 'viv' ? 'Le etichette che stampi appariranno qui, in ordine di utilizzo.' : 'I nomi dei clienti che stampi appariranno qui, in ordine di utilizzo.')}</p>` : '');
   const exN = list().filter(i => i.ex && !i.n).length;
@@ -545,9 +564,24 @@ function renderChips() {
   $('#chipsNote').textContent = 'Alcuni pulsanti sono esempi: toccali per provarli, oppure eliminali da Modifica.';
 }
 
+function renderDishes() {
+  if (S.tab !== 'cli') return;
+  const q = norm(S.cli.dish), all = byUse(db.items.dish), exact = all.find(i => i.k === q);
+  const items = q && !exact ? all.filter(i => i.k.includes(q)) : all;
+  const shown = S.dAll || S.dEdit || (q && !exact) ? items : items.slice(0, 8);
+  $('#dClr').hidden = !S.cli.dish;
+  $('#dishBox').hidden = !shown.length;
+  $('#dishTitle').textContent = q && !exact ? 'Trovati in memoria' : 'Piatti più stampati';
+  $('#dEditBtn').textContent = S.dEdit ? 'Fine' : 'Modifica';
+  $('#dishChips').classList.toggle('editing', S.dEdit);
+  $('#dishChips').innerHTML = shown.map(i => chipHtml(i, !!exact && exact.k === i.k)).join('')
+    + (items.length > shown.length ? `<button type="button" class="more">Mostra tutti (${items.length})</button>` : '');
+}
+
 function renderForm() {
   const v = S.viv;
-  $('.viv').hidden = S.tab !== 'viv';
+  $('.viv').hidden = S.tab !== 'viv'; $('.cli').hidden = S.tab !== 'cli';
+  $('#cDish').value = S.cli.dish; renderDishes();
   $('#nameLab').textContent = S.tab === 'viv' ? 'Ingrediente o preparazione' : 'Nome o cognome del cliente';
   nameIn.placeholder = S.tab === 'viv' ? 'es. Scarola' : 'es. Rossi';
   nameIn.value = cur().name;
@@ -585,7 +619,7 @@ function renderLog() {
     if (day !== last) { h += `</ul><p class="day">${day === today() ? 'Oggi' : day === addD(today(), -1) ? 'Ieri' : wd(day) + ' ' + fmt(day)}</p><ul>`; last = day }
     const det = e.type === 'viv'
       ? `Prodotto ${fmt(e.date, true)}${e.exp ? ' · scade ' + fmt(addD(e.date, e.exp), true) : ''}${e.note ? ' · ' + e.note : ''}`
-      : 'Cliente';
+      : 'Cliente' + (e.dish ? ' · ' + e.dish : '');
     h += `<li><div><b>${esc(e.name)}</b><span>${esc(det)} · ${p2(d.getHours())}:${p2(d.getMinutes())}${e.copies > 1 ? ' · ' + e.copies + ' copie' : ''}</span></div><button type="button" data-i="${i}">Apri</button></li>`;
   });
   box.innerHTML = (h + '</ul>').replace('<ul></ul>', '');
@@ -605,7 +639,14 @@ function remember(type, d, copies) {
   if (!it) { it = { k, name: d.name.trim(), n: 0, t: 0 }; arr.push(it) }
   it.name = d.name.trim(); it.n++; it.t = Date.now(); delete it.ex;
   if (type === 'viv') { it.note = d.note.trim(); it.exp = d.exp }
-  db.log.unshift({ type, name: it.name, date: d.date, exp: d.exp || 0, note: (d.note || '').trim(), copies, at: Date.now() });
+  const dish = (d.dish || '').trim();
+  if (dish) {
+    const dk = norm(dish);
+    let di = db.items.dish.find(i => i.k === dk);
+    if (!di) db.items.dish.push(di = { k: dk, n: 0 });
+    di.name = dish; di.n++; di.t = Date.now();
+  }
+  db.log.unshift({ type, name: it.name, date: d.date, exp: d.exp || 0, note: (d.note || '').trim(), ...(dish && { dish }), copies, at: Date.now() });
   db.log.length = Math.min(db.log.length, 300);
   save();
 }
@@ -620,20 +661,20 @@ async function doPrint() {
   if (!hasSerial) {
     if (inFrame) return msg('Solo anteprima', '<p>Da questa anteprima non si può stampare. Apri l\'app dal suo indirizzo in <b>Chrome su Android</b> (vedi la guida nelle impostazioni) per stampare via Bluetooth.</p>');
     await shareImage(r.c, d.name);
-    remember(t, d, copies); renderChips(); return;
+    remember(t, d, copies); renderChips(); renderDishes(); return;
   }
   S.busy = true; btn.disabled = true;
   try {
     const job = buildJob(r.mono, r.W, r.H, copies, db.set.cut);
     const ok = await Printer.print(job, copies, f => { btn.textContent = `Invio ${Math.round(f * 100)}%` });
     remember(t, d, copies);
-    toast((ok ? 'Stampata: ' : 'Inviata: ') + d.name.trim() + (copies > 1 ? ` × ${copies}` : ''));
+    toast((ok ? 'Stampata: ' : 'Inviata: ') + d.name.trim() + (d.dish?.trim() ? ' · ' + d.dish.trim() : '') + (copies > 1 ? ` × ${copies}` : ''));
     S.copies = 1;
   } catch (e) {
     if (e.name === 'NotFoundError') pairHelp();
     else if (e.name === 'SecurityError') msg('Bluetooth bloccato', '<p>Il browser non ha il permesso di usare la stampante. Apri l\'app in Chrome (non dentro un\'altra app) e riprova.</p>');
     else msg('Stampa non riuscita', `<p>${esc(e.message || e)}</p>` + (e.fatal ? '' : '<p>Controlla che la stampante sia accesa, con il Bluetooth attivo e associata al telefono.</p>'));
-  } finally { S.busy = false; btn.disabled = false; renderChips(); renderCopies() }
+  } finally { S.busy = false; btn.disabled = false; renderChips(); renderDishes(); renderCopies() }
 }
 async function shareImage(c, name) {
   const blob = await new Promise(r => c.toBlob(r, 'image/png'));
@@ -664,7 +705,7 @@ function renderSettings() {
   const lens = [13, 15, 17, 20, 25, 29, 33, 38, 45, 50, 62, 75, 100];
   for (const id of ['lenViv', 'lenCli']) $('#' + id).innerHTML = lens.map(l => `<option value="${l}" ${db.set[id] === l ? 'selected' : ''}>62 × ${l} mm${l === 13 ? ' (minimo)' : ''}</option>`).join('');
   $('#sUpper').checked = db.set.upper; $('#sWday').checked = db.set.wday; $('#sCut').checked = db.set.cut; $('#sOne').checked = db.set.oneTap;
-  const n = db.items.viv.filter(i => !i.ex).length + db.items.cli.length;
+  const n = db.items.viv.filter(i => !i.ex).length + db.items.cli.length + db.items.dish.length;
   $('#memInfo').textContent = `${n} etichette ricordate, ${db.log.length} stampe nello storico.` + (canStore ? '' : ' Attenzione: questo browser non salva i dati.');
   renderPrnInfo();
 }
@@ -672,7 +713,7 @@ function renderSettings() {
 /* ---------- eventi ---------- */
 document.querySelector('.tabs').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
-  S.tab = b.dataset.tab; S.edit = false; S.all = false; renderAll(); scrollTo(0, 0);
+  S.tab = b.dataset.tab; S.edit = S.all = S.dEdit = S.dAll = false; renderAll(); scrollTo(0, 0);
 });
 nameIn.addEventListener('input', () => { cur().name = nameIn.value; $('#clr').hidden = !nameIn.value; renderChips(); renderPreview() });
 nameIn.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); nameIn.blur() } });
@@ -685,6 +726,18 @@ $('#chips').addEventListener('click', e => {
   pick(arr[i], db.set.oneTap);
 });
 $('#editBtn').addEventListener('click', () => { S.edit = !S.edit; renderChips() });
+$('#cDish').addEventListener('input', e => { S.cli.dish = e.target.value; renderDishes(); renderPreview() });
+$('#cDish').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); e.target.blur() } });
+$('#dClr').addEventListener('click', () => { S.cli.dish = ''; renderForm(); renderPreview() });
+$('#dEditBtn').addEventListener('click', () => { S.dEdit = !S.dEdit; renderDishes() });
+$('#dishChips').addEventListener('click', e => {
+  if (e.target.closest('.more')) { S.dAll = true; return renderDishes() }
+  const b = e.target.closest('.chip'); if (!b) return;
+  const arr = db.items.dish, i = arr.findIndex(x => x.k === b.dataset.k); if (i < 0) return;
+  if (S.dEdit) { arr.splice(i, 1); if (!arr.length) S.dEdit = false; save(); return renderDishes() }
+  S.cli.dish = norm(S.cli.dish) === arr[i].k ? '' : arr[i].name;   // un secondo tocco toglie il piatto
+  renderForm(); renderPreview();
+});
 $('#vDate').addEventListener('change', e => { S.viv.date = e.target.value || today(); S.viv.auto = S.viv.date === today(); renderForm(); renderPreview() });
 document.querySelector('.quick').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S.viv.date = addD(today(), +b.dataset.d); S.viv.auto = b.dataset.d === '0'; renderForm(); renderPreview() });
 $('#expM').addEventListener('click', () => { const i = EXP.indexOf(S.viv.exp); S.viv.exp = EXP[Math.max(0, (i < 0 ? 1 : i) - 1)]; renderForm(); renderPreview() });
@@ -698,7 +751,7 @@ $('#log').addEventListener('click', e => {
   const x = db.log[+b.dataset.i]; if (!x) return;
   S.tab = x.type;
   if (x.type === 'viv') Object.assign(S.viv, { name: x.name, date: x.date, auto: x.date === today(), exp: x.exp, note: x.note });
-  else S.cli.name = x.name;
+  else Object.assign(S.cli, { name: x.name, dish: x.dish || '' });
   S.copies = x.copies || 1; renderAll(); scrollTo(0, 0);
 });
 
@@ -738,7 +791,7 @@ $('#imp').addEventListener('change', async e => {
   const f = e.target.files[0]; if (!f) return;
   try {
     const j = JSON.parse(await f.text()); if (!j.items) throw 0;
-    db = { v: 1, items: { viv: j.items.viv || [], cli: j.items.cli || [] }, log: j.log || [], set: { ...DEF, ...j.set } };
+    db = { v: 1, items: { viv: j.items.viv || [], cli: j.items.cli || [], dish: j.items.dish || [] }, log: j.log || [], set: { ...DEF, ...j.set } };
     save(); renderSettings(); toast('Backup importato');
   } catch (er) { msg('Importazione non riuscita', '<p>Il file non è un backup valido di questa app.</p>') }
   e.target.value = '';
@@ -746,7 +799,7 @@ $('#imp').addEventListener('change', async e => {
 let wipeArm = 0;
 $('#wipe').addEventListener('click', e => {
   if (Date.now() - wipeArm > 4000) { wipeArm = Date.now(); e.target.textContent = 'Tocca ancora per confermare'; return }
-  db = { v: 1, items: { viv: [], cli: [] }, log: [], set: db.set }; save(); e.target.textContent = 'Cancella memoria'; renderSettings(); toast('Memoria cancellata');
+  db = { v: 1, items: { viv: [], cli: [], dish: [] }, log: [], set: db.set }; save(); e.target.textContent = 'Cancella memoria'; renderSettings(); toast('Memoria cancellata');
 });
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') { if (!S.busy && Printer.open) Printer.close().then(() => pill(Printer.port ? 'known' : 'off')); return }

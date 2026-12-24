@@ -3,9 +3,9 @@
 App web per stampare dal telefono o dal tablet, via Bluetooth, due tipi di etichette sul rotolo **62 mm continuo (DK-22205)**:
 
 - **Vivande**: ingrediente o preparazione, data di produzione, scadenza facoltativa (calcolata in giorni), nota facoltativa.
-- **Clienti**: solo il nome o il cognome del cliente, scritto il più grande possibile.
+- **Clienti**: il nome o il cognome del cliente, scritto il più grande possibile. Se compili anche il campo facoltativo **Piatto**, sulla stessa etichetta esce la pietanza sotto il nome.
 
-L'app si ricorda le etichette stampate e le mostra come pulsanti rapidi, ordinati dalla più usata. Toccando un pulsante si ricaricano anche scadenza e nota usate l'ultima volta. La scheda **Storico** elenca le ultime 300 stampe e permette di ristamparle.
+L'app si ricorda le etichette stampate e le mostra come pulsanti rapidi, ordinati dalla più usata. Toccando un pulsante si ricaricano anche scadenza e nota usate l'ultima volta. I piatti hanno i loro pulsanti rapidi nella scheda Clienti: il piatto scelto resta impostato quando cambi cliente, e un secondo tocco lo toglie. La scheda **Storico** elenca le ultime 300 stampe e permette di ristamparle.
 
 ## File
 
