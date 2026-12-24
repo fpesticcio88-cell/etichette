@@ -68,6 +68,8 @@ input:focus{border-color:var(--acc2);outline:none}
 .chip .x{display:none;position:absolute;top:-8px;right:-8px;width:30px;height:30px;border-radius:50%;background:var(--ink);color:var(--bg);font-size:18px;line-height:30px;text-align:center}
 .editing .chip .x{display:block}.editing .chip{border-style:dashed}
 .more{grid-column:1/-1;min-height:44px;border:0;background:none;color:var(--acc2);font-weight:700}
+.form>label,.cli{scroll-margin-top:130px}
+@media(max-width:819px){.form{min-height:100dvh;align-content:start}.cli:focus-within{min-height:calc(100dvh - 230px);align-content:start}}
 .note{margin:0;color:var(--mute);font-size:14px}
 .empty{grid-column:1/-1;padding:14px;border:1.5px dashed var(--line);border-radius:14px;color:var(--mute);font-size:15px;margin:0}
 
@@ -149,11 +151,11 @@ dialog::backdrop{background:#0008}
       </div>
       <div class="card cli" hidden>
         <label class="namew"><span>Piatto <small>facoltativo, stampato sotto il nome</small></span>
-          <input id="cDish" type="text" autocomplete="off" autocapitalize="sentences" enterkeyhint="done" placeholder="es. Risotto alla zucca" style="padding-right:52px">
+          <input id="cDish" type="text" autocomplete="off" autocapitalize="sentences" enterkeyhint="done" placeholder="Cerca o scrivi un piatto" style="padding-right:52px">
           <button id="dClr" class="clr" style="bottom:3px" type="button" aria-label="Togli il piatto" hidden>×</button>
         </label>
         <div id="dishBox">
-          <div class="sec"><h2 id="dishTitle">Piatti più stampati</h2><button id="dEditBtn" class="link" type="button">Modifica</button></div>
+          <div class="sec"><h2 id="dishTitle">Piatti</h2><button id="dEditBtn" class="link" type="button">Modifica</button></div>
           <div id="dishChips" class="chips"></div>
         </div>
       </div>
@@ -240,6 +242,26 @@ const wd = s => pd(s).toLocaleDateString('it-IT', { weekday: 'short' }).replace(
 const KEY = 'etichette.v1';
 const DEF = { lenViv: 38, lenCli: 29, oneTap: false, cut: true, upper: true, wday: true };
 const norm = s => s.trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ');
+// ricerca: tutte le parole scritte, in qualsiasi ordine, anche a metà e senza accenti
+const hay = s => norm(s).replace(/’/g, "'");
+const match = (i, q) => { const t = hay(i.name + ' ' + (i.cat || '')); return hay(q).split(' ').every(w => t.includes(w)) };
+// piatti precaricati (una volta sola: quelli eliminati non tornano)
+const MENU = { id: 'natale-2026', cats: {
+  Antipasti: ['Mantecato di baccalà', 'Salmone marinato agli agrumi', 'Frittelle di baccalà', 'Frittelle di cavolfiori e alici', 'Frittelle di alghe', 'Tartare di gamberi rossi', 'Insalata russa'],
+  'Primi piatti': ['Lasagna di mare', 'Ragù di polpo', 'Sugo di gamberi', 'Genovese di tonno', 'Lasagna alla bolognese', 'Lasagna verde con funghi e ragù di salsiccia'],
+  Rustici: ['Torta rustica', 'Pizza di scarola', 'Babà rustico'],
+  Secondi: ['Insalata di totano e patate', 'Catalana di gamberi', 'Insalata di baccalà', 'Insalata di mare', 'Insalata di seppie', 'Gamberoni con panatura al limone', 'Spiedini di pesce', 'Frittura di gamberi e calamari', 'Calamari ripieni di scarola', 'Roast beef', 'Vitello tonnato'],
+  Contorni: ['Scarola e olive', 'Broccoli ripassati', 'Verza e patate', 'Peperoni gratinati', 'Insalata di rinforzo'],
+  Dolci: ["Biscotto all'amarena", 'Mustaccioli classici', 'Mustaccioli glassati', 'Box con pasticceria di Natale']
+} };
+function addMenu() {
+  if (db.menu === MENU.id) return;
+  for (const [cat, names] of Object.entries(MENU.cats)) for (const name of names) {
+    const k = norm(name), it = db.items.dish.find(i => i.k === k);
+    if (it) it.cat = cat; else db.items.dish.push({ k, name, cat, n: 0, t: 0 });
+  }
+  db.menu = MENU.id; save();
+}
 let canStore = true;
 function load() {
   try { const j = JSON.parse(localStorage.getItem(KEY)); if (j && j.items) return j } catch (e) { canStore = false }
@@ -257,9 +279,11 @@ function save() {
   try { localStorage.setItem(KEY, JSON.stringify(db)) } catch (e) { canStore = false; toast('Memoria del browser non disponibile') }
 }
 
+addMenu();
+
 /* ---------- stato ---------- */
 const S = {
-  tab: 'viv', copies: 1, edit: false, all: false, dEdit: false, dAll: false, busy: false,
+  tab: 'viv', copies: 1, edit: false, all: false, dEdit: false, dAll: false, find: false, dFind: false, busy: false,
   viv: { name: '', date: today(), auto: true, exp: 0, note: '' },
   cli: { name: '', dish: '' }
 };
@@ -548,17 +572,19 @@ const chipHtml = (i, on) => `<button type="button" class="chip" data-k="${esc(i.
 
 function renderChips() {
   const box = $('#chips'), q = norm(nameIn.value), all = sorted();
+  if (!q) S.find = false;
   const exact = all.find(i => i.k === q);
-  let items = q && !exact ? all.filter(i => i.k.includes(q)) : all;
-  const lim = S.all || S.edit || q ? items.length : S.tab === 'cli' ? 8 : 12;
+  const seek = !!q && (S.find || !exact);
+  const items = seek ? all.filter(i => match(i, q)) : all;
+  const lim = S.all || S.edit || seek ? items.length : S.tab === 'cli' ? 8 : 12;
   const shown = items.slice(0, lim);
-  $('#chipsTitle').textContent = q && !exact ? 'Trovate in memoria' : (S.tab === 'viv' ? 'Più stampate' : 'Clienti più stampati');
+  $('#chipsTitle').textContent = seek ? (S.tab === 'viv' ? 'Trovate in memoria' : 'Clienti trovati') : (S.tab === 'viv' ? 'Più stampate' : 'Clienti più stampati');
   box.classList.toggle('editing', S.edit);
   $('#editBtn').textContent = S.edit ? 'Fine' : 'Modifica';
   $('#editBtn').hidden = !all.length;
   box.innerHTML = shown.map(i => chipHtml(i, !!exact && exact.k === i.k)).join('')
     + (items.length > lim ? `<button type="button" class="more" id="moreBtn">Mostra tutte (${items.length})</button>` : '')
-    + (!shown.length ? `<p class="empty">${q ? 'Nuova etichetta: verrà ricordata dopo la stampa.' : (S.tab === 'viv' ? 'Le etichette che stampi appariranno qui, in ordine di utilizzo.' : 'I nomi dei clienti che stampi appariranno qui, in ordine di utilizzo.')}</p>` : '');
+    + (!shown.length ? `<p class="empty">${q ? (S.tab === 'viv' ? 'Nuova etichetta: verrà ricordata dopo la stampa.' : 'Nuovo cliente: verrà ricordato dopo la stampa.') : (S.tab === 'viv' ? 'Le etichette che stampi appariranno qui, in ordine di utilizzo.' : 'I nomi dei clienti che stampi appariranno qui, in ordine di utilizzo.')}</p>` : '');
   const exN = list().filter(i => i.ex && !i.n).length;
   $('#chipsNote').hidden = !(exN && !q && S.tab === 'viv');
   $('#chipsNote').textContent = 'Alcuni pulsanti sono esempi: toccali per provarli, oppure eliminali da Modifica.';
@@ -566,16 +592,20 @@ function renderChips() {
 
 function renderDishes() {
   if (S.tab !== 'cli') return;
-  const q = norm(S.cli.dish), all = byUse(db.items.dish), exact = all.find(i => i.k === q);
-  const items = q && !exact ? all.filter(i => i.k.includes(q)) : all;
-  const shown = S.dAll || S.dEdit || (q && !exact) ? items : items.slice(0, 8);
+  const q = norm(S.cli.dish), all = db.items.dish.map((i, o) => [i, o]).sort(([a, x], [b, y]) => b.n - a.n || b.t - a.t || x - y).map(([i]) => i);
+  if (!q) S.dFind = false;
+  const exact = all.find(i => i.k === q), seek = !!q && (S.dFind || !exact);
+  const items = seek ? all.filter(i => match(i, q)) : all;
+  const shown = S.dAll || S.dEdit || seek ? items : items.slice(0, 8);
   $('#dClr').hidden = !S.cli.dish;
-  $('#dishBox').hidden = !shown.length;
-  $('#dishTitle').textContent = q && !exact ? 'Trovati in memoria' : 'Piatti più stampati';
+  $('#dishBox').hidden = !all.length && !q;
+  $('#dEditBtn').hidden = !all.length;
+  $('#dishTitle').textContent = seek ? 'Piatti trovati' : 'Piatti';
   $('#dEditBtn').textContent = S.dEdit ? 'Fine' : 'Modifica';
   $('#dishChips').classList.toggle('editing', S.dEdit);
   $('#dishChips').innerHTML = shown.map(i => chipHtml(i, !!exact && exact.k === i.k)).join('')
-    + (items.length > shown.length ? `<button type="button" class="more">Mostra tutti (${items.length})</button>` : '');
+    + (items.length > shown.length ? `<button type="button" class="more">Mostra tutti (${items.length})</button>` : '')
+    + (!shown.length ? '<p class="empty">Nuovo piatto: verrà ricordato dopo la stampa.</p>' : '');
 }
 
 function renderForm() {
@@ -583,7 +613,7 @@ function renderForm() {
   $('.viv').hidden = S.tab !== 'viv'; $('.cli').hidden = S.tab !== 'cli';
   $('#cDish').value = S.cli.dish; renderDishes();
   $('#nameLab').textContent = S.tab === 'viv' ? 'Ingrediente o preparazione' : 'Nome o cognome del cliente';
-  nameIn.placeholder = S.tab === 'viv' ? 'es. Scarola' : 'es. Rossi';
+  nameIn.placeholder = S.tab === 'viv' ? 'es. Scarola' : 'Cerca o scrivi un nome';
   nameIn.value = cur().name;
   $('#clr').hidden = !nameIn.value;
   $('#vDate').value = v.date; $('#vNote').value = v.note;
@@ -627,7 +657,7 @@ function renderLog() {
 
 function pick(item, printNow) {
   const t = S.tab, s = S[t];
-  s.name = item.name;
+  s.name = item.name; S.find = false;
   if (t === 'viv') { s.note = item.note || ''; s.exp = item.exp || 0; s.date = today(); s.auto = true }
   renderForm(); renderChips(); renderPreview();
   if (printNow) doPrint();
@@ -669,7 +699,7 @@ async function doPrint() {
     const ok = await Printer.print(job, copies, f => { btn.textContent = `Invio ${Math.round(f * 100)}%` });
     remember(t, d, copies);
     toast((ok ? 'Stampata: ' : 'Inviata: ') + d.name.trim() + (d.dish?.trim() ? ' · ' + d.dish.trim() : '') + (copies > 1 ? ` × ${copies}` : ''));
-    S.copies = 1;
+    S.copies = 1; S.find = S.dFind = false;
   } catch (e) {
     if (e.name === 'NotFoundError') pairHelp();
     else if (e.name === 'SecurityError') msg('Bluetooth bloccato', '<p>Il browser non ha il permesso di usare la stampante. Apri l\'app in Chrome (non dentro un\'altra app) e riprova.</p>');
@@ -705,17 +735,17 @@ function renderSettings() {
   const lens = [13, 15, 17, 20, 25, 29, 33, 38, 45, 50, 62, 75, 100];
   for (const id of ['lenViv', 'lenCli']) $('#' + id).innerHTML = lens.map(l => `<option value="${l}" ${db.set[id] === l ? 'selected' : ''}>62 × ${l} mm${l === 13 ? ' (minimo)' : ''}</option>`).join('');
   $('#sUpper').checked = db.set.upper; $('#sWday').checked = db.set.wday; $('#sCut').checked = db.set.cut; $('#sOne').checked = db.set.oneTap;
-  const n = db.items.viv.filter(i => !i.ex).length + db.items.cli.length + db.items.dish.length;
-  $('#memInfo').textContent = `${n} etichette ricordate, ${db.log.length} stampe nello storico.` + (canStore ? '' : ' Attenzione: questo browser non salva i dati.');
+  const n = db.items.viv.filter(i => !i.ex).length + db.items.cli.length;
+  $('#memInfo').textContent = `${n} etichette e ${db.items.dish.length} piatti in memoria, ${db.log.length} stampe nello storico.` + (canStore ? '' : ' Attenzione: questo browser non salva i dati.');
   renderPrnInfo();
 }
 
 /* ---------- eventi ---------- */
 document.querySelector('.tabs').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
-  S.tab = b.dataset.tab; S.edit = S.all = S.dEdit = S.dAll = false; renderAll(); scrollTo(0, 0);
+  S.tab = b.dataset.tab; S.edit = S.all = S.dEdit = S.dAll = S.find = S.dFind = false; renderAll(); scrollTo(0, 0);
 });
-nameIn.addEventListener('input', () => { cur().name = nameIn.value; $('#clr').hidden = !nameIn.value; renderChips(); renderPreview() });
+nameIn.addEventListener('input', () => { S.find = true; cur().name = nameIn.value; $('#clr').hidden = !nameIn.value; renderChips(); renderPreview() });
 nameIn.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); nameIn.blur() } });
 $('#clr').addEventListener('click', () => { cur().name = ''; renderForm(); renderChips(); renderPreview(); nameIn.focus() });
 $('#chips').addEventListener('click', e => {
@@ -726,7 +756,13 @@ $('#chips').addEventListener('click', e => {
   pick(arr[i], db.set.oneTap);
 });
 $('#editBtn').addEventListener('click', () => { S.edit = !S.edit; renderChips() });
-$('#cDish').addEventListener('input', e => { S.cli.dish = e.target.value; renderDishes(); renderPreview() });
+$('#cDish').addEventListener('input', e => { S.dFind = true; S.cli.dish = e.target.value; renderDishes(); renderPreview() });
+// toccando un campo di ricerca: porta in alto campo e risultati (sopra la tastiera) e seleziona il testo, così si riscrive subito
+for (const [el, box] of [[nameIn, nameIn.closest('label')], [$('#cDish'), $('.cli')]]) el.addEventListener('focus', () => setTimeout(() => {
+  if (S.tab !== 'cli' || document.activeElement !== el) return;
+  if (innerWidth < 820) box.scrollIntoView({ block: 'start' });
+  el.select();
+}, 80));
 $('#cDish').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); e.target.blur() } });
 $('#dClr').addEventListener('click', () => { S.cli.dish = ''; renderForm(); renderPreview() });
 $('#dEditBtn').addEventListener('click', () => { S.dEdit = !S.dEdit; renderDishes() });
@@ -735,7 +771,8 @@ $('#dishChips').addEventListener('click', e => {
   const b = e.target.closest('.chip'); if (!b) return;
   const arr = db.items.dish, i = arr.findIndex(x => x.k === b.dataset.k); if (i < 0) return;
   if (S.dEdit) { arr.splice(i, 1); if (!arr.length) S.dEdit = false; save(); return renderDishes() }
-  S.cli.dish = norm(S.cli.dish) === arr[i].k ? '' : arr[i].name;   // un secondo tocco toglie il piatto
+  const picked = !S.dFind && norm(S.cli.dish) === arr[i].k; S.dFind = false;
+  S.cli.dish = picked ? '' : arr[i].name;   // un secondo tocco toglie il piatto
   renderForm(); renderPreview();
 });
 $('#vDate').addEventListener('change', e => { S.viv.date = e.target.value || today(); S.viv.auto = S.viv.date === today(); renderForm(); renderPreview() });
@@ -749,7 +786,7 @@ $('#print').addEventListener('click', doPrint);
 $('#log').addEventListener('click', e => {
   const b = e.target.closest('button[data-i]'); if (!b) return;
   const x = db.log[+b.dataset.i]; if (!x) return;
-  S.tab = x.type;
+  S.tab = x.type; S.find = S.dFind = false;
   if (x.type === 'viv') Object.assign(S.viv, { name: x.name, date: x.date, auto: x.date === today(), exp: x.exp, note: x.note });
   else Object.assign(S.cli, { name: x.name, dish: x.dish || '' });
   S.copies = x.copies || 1; renderAll(); scrollTo(0, 0);
@@ -791,15 +828,15 @@ $('#imp').addEventListener('change', async e => {
   const f = e.target.files[0]; if (!f) return;
   try {
     const j = JSON.parse(await f.text()); if (!j.items) throw 0;
-    db = { v: 1, items: { viv: j.items.viv || [], cli: j.items.cli || [], dish: j.items.dish || [] }, log: j.log || [], set: { ...DEF, ...j.set } };
-    save(); renderSettings(); toast('Backup importato');
+    db = { v: 1, items: { viv: j.items.viv || [], cli: j.items.cli || [], dish: j.items.dish || [] }, log: j.log || [], set: { ...DEF, ...j.set }, menu: j.menu };
+    addMenu(); save(); renderSettings(); toast('Backup importato');
   } catch (er) { msg('Importazione non riuscita', '<p>Il file non è un backup valido di questa app.</p>') }
   e.target.value = '';
 });
 let wipeArm = 0;
 $('#wipe').addEventListener('click', e => {
   if (Date.now() - wipeArm > 4000) { wipeArm = Date.now(); e.target.textContent = 'Tocca ancora per confermare'; return }
-  db = { v: 1, items: { viv: [], cli: [], dish: [] }, log: [], set: db.set }; save(); e.target.textContent = 'Cancella memoria'; renderSettings(); toast('Memoria cancellata');
+  db = { v: 1, items: { viv: [], cli: [], dish: [] }, log: [], set: db.set, menu: db.menu }; save(); e.target.textContent = 'Cancella memoria'; renderSettings(); toast('Memoria cancellata');
 });
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') { if (!S.busy && Printer.open) Printer.close().then(() => pill(Printer.port ? 'known' : 'off')); return }

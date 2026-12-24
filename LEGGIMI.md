@@ -5,7 +5,7 @@ App web per stampare dal telefono o dal tablet, via Bluetooth, due tipi di etich
 - **Vivande**: ingrediente o preparazione, data di produzione, scadenza facoltativa (calcolata in giorni), nota facoltativa.
 - **Clienti**: il nome o il cognome del cliente, scritto il più grande possibile. Se compili anche il campo facoltativo **Piatto**, sulla stessa etichetta esce la pietanza sotto il nome.
 
-L'app si ricorda le etichette stampate e le mostra come pulsanti rapidi, ordinati dalla più usata. Toccando un pulsante si ricaricano anche scadenza e nota usate l'ultima volta. I piatti hanno i loro pulsanti rapidi nella scheda Clienti: il piatto scelto resta impostato quando cambi cliente, e un secondo tocco lo toglie. La scheda **Storico** elenca le ultime 300 stampe e permette di ristamparle.
+L'app si ricorda le etichette stampate e le mostra come pulsanti rapidi, ordinati dalla più usata. Toccando un pulsante si ricaricano anche scadenza e nota usate l'ultima volta. I piatti hanno i loro pulsanti rapidi nella scheda Clienti: il piatto scelto resta impostato quando cambi cliente, e un secondo tocco lo toglie. I campi del cliente e del piatto fanno anche da ricerca: bastano pezzi di parole, senza accenti e in qualsiasi ordine, oppure il nome della portata (`dolci`). I piatti del menù di Natale 2026 sono già caricati. La scheda **Storico** elenca le ultime 300 stampe e permette di ristamparle.
 
 ## File
 
